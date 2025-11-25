@@ -1,6 +1,6 @@
 ## Anson's X
 
-- `Production`：[x-clone-app-seven.vercel.app](x-clone-app-seven.vercel.app/)
+- `Production`：([x-clone-app-seven.vercel.app/](https://x-clone-app-seven.vercel.app/))
 
 ### 專案簡介
 - 以 Next.js 14 打造的 Twitter 風格社群平台，支援貼文、轉發、按讚、通知等功能
