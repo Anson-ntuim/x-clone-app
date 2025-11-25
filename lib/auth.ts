@@ -2,8 +2,7 @@ import type { NextAuthOptions, Session } from "next-auth";
 import { getServerSession as nextAuthGetServerSession } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import GitHubProvider from "next-auth/providers/github";
-import FacebookProvider from "next-auth/providers/facebook";
-import CredentialsProvider from "next-auth/providers/credentials";
+
 import { prisma } from "./prisma";
 
 export type AppSession = {
@@ -69,40 +68,6 @@ export const authOptions: NextAuthOptions = {
     GitHubProvider({
       clientId: process.env.GITHUB_ID || "",
       clientSecret: process.env.GITHUB_SECRET || "",
-    }),
-    // Facebook（若未設定環境變數則跳過）
-    ...(process.env.FACEBOOK_CLIENT_ID && process.env.FACEBOOK_CLIENT_SECRET
-      ? [
-          FacebookProvider({
-            clientId: process.env.FACEBOOK_CLIENT_ID!,
-            clientSecret: process.env.FACEBOOK_CLIENT_SECRET!,
-          }),
-        ]
-      : []),
-    // Credentials：以 userID (username) 直接登入（教學用途）
-    CredentialsProvider({
-      name: "userID",
-      credentials: {
-        userID: { label: "UserID", type: "text", placeholder: "your_id" },
-      },
-      async authorize(credentials) {
-        const userID = (credentials?.userID || "").trim();
-        if (!userID) return null;
-        // 規則：3-20 字元，開頭字母，僅 a-z0-9_
-        const valid = /^[a-z][a-z0-9_]{2,19}$/i.test(userID);
-        if (!valid) return null;
-        const dbUser = await prisma.user.findUnique({
-          where: { username: userID },
-          select: { id: true, email: true, name: true, image: true, username: true },
-        });
-        if (!dbUser) return null;
-        return {
-          id: dbUser.id,
-          email: dbUser.email || undefined,
-          name: dbUser.name || dbUser.username,
-          image: dbUser.image || undefined,
-        } as any;
-      },
     }),
   ],
   session: {

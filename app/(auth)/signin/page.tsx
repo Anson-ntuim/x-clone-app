@@ -9,7 +9,7 @@ function SignInForm() {
   const callbackUrl = searchParams.get("callbackUrl") || "/";
   const [isLoading, setIsLoading] = useState<string | null>(null);
 
-  const handleSignIn = async (provider: "google" | "github" | "facebook") => {
+  const handleSignIn = async (provider: "google" | "github") => {
     setIsLoading(provider);
     try {
       await signIn(provider, { callbackUrl });
@@ -84,32 +84,10 @@ function SignInForm() {
             使用 GitHub 登入
           </button>
 
-          {/* Facebook Sign In（若 provider 未設定，NextAuth 會拋出錯誤；UI 仍顯示）*/}
-          <button
-            onClick={() => handleSignIn("facebook")}
-            disabled={isLoading !== null}
-            className="flex w-full items-center justify-center gap-3 rounded-lg border border-[#1877F2] bg-[#1877F2] px-4 py-3 font-medium text-white transition-colors hover:bg-[#166FE0] disabled:opacity-50"
-          >
-            {isLoading === "facebook" ? (
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="h-5 w-5 fill-white">
-                <path d="M22.675 0h-21.35C.597 0 0 .597 0 1.325v21.351C0 23.403.597 24 1.325 24h11.494v-9.294H9.691V11.01h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.241l-1.918.001c-1.504 0-1.796.715-1.796 1.764v2.313h3.59l-.467 3.696h-3.123V24h6.127C23.403 24 24 23.403 24 22.676V1.325C24 .597 23.403 0 22.675 0z"/>
-              </svg>
-            )}
-            使用 Facebook 登入
-          </button>
+
         </div>
 
-        {/* Divider */}
-        <div className="my-6 flex items-center">
-          <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-          <span className="mx-3 text-xs uppercase text-gray-400">或</span>
-          <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-        </div>
 
-        {/* userID 直接登入 */}
-        <UserIdLogin callbackUrl={callbackUrl} />
 
         <div className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
           <p>
@@ -134,66 +112,7 @@ function SignInForm() {
   );
 }
 
-function UserIdLogin({ callbackUrl }: { callbackUrl: string }) {
-  const [userID, setUserID] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const rules = "3-20 字元，開頭必須為英文字母；僅允許 a-z, 0-9, _";
-
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const valid = /^[a-z][a-z0-9_]{2,19}$/i.test(userID.trim());
-    if (!valid) {
-      setError(rules);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await signIn("credentials", {
-        redirect: false,
-        userID: userID.trim(),
-        callbackUrl,
-      });
-      if (res?.ok) {
-        if (typeof window !== "undefined") {
-          window.location.href = callbackUrl;
-        }
-      } else {
-        setError("找不到此 userID，請確認或改用 OAuth 登入");
-      }
-    } catch (err) {
-      setError("登入失敗，請稍後再試");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-3">
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-        使用 userID 直接登入
-      </label>
-      <input
-        type="text"
-        value={userID}
-        onChange={(e) => setUserID(e.target.value)}
-        placeholder="your_user_id"
-        className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-700"
-      />
-      <div className="text-xs text-gray-500 dark:text-gray-400">規則：{rules}</div>
-      {error && <div className="text-sm text-red-600">{error}</div>}
-      <button
-        type="submit"
-        disabled={loading}
-        className="mt-1 w-full rounded-md bg-blue-600 px-4 py-2 font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-      >
-        {loading ? "登入中..." : "以 userID 登入"}
-      </button>
-    </form>
-  );
-}
 
 export default function SignInPage() {
   return (
