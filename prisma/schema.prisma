@@ -1,0 +1,228 @@
+// Datasource & Generator
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth base models
+model User {
+  id            String   @id @default(cuid())
+  name          String?
+  username      String   @unique
+  email         String?  @unique
+  image         String?
+  bio           String?  @db.Text
+  bannerImage   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  posts         Post[]    @relation("UserPosts")
+  drafts        Draft[]
+  likes         Like[]
+  reposts       Repost[]
+  following     Follow[]  @relation("following")
+  followers     Follow[]  @relation("followers")
+  mentions      Mention[]
+  notifications Notification[] @relation("notificationRecipients")
+  notificationActs Notification[] @relation("notificationActors")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Domain models
+model Post {
+  id                String    @id @default(cuid())
+  authorId          String
+  content           String    @db.VarChar(280)
+  parentId          String?
+  cachedReplyCount  Int       @default(0)  // 快取留言總數（包含所有層級）
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  author     User      @relation("UserPosts", fields: [authorId], references: [id], onDelete: Cascade)
+  parent     Post?     @relation("PostToReplies", fields: [parentId], references: [id])
+  replies    Post[]    @relation("PostToReplies")
+  likes      Like[]
+  reposts    Repost[]
+  media      Media[]
+  hashtags   PostHashtag[]
+  mentions   Mention[]
+  notifications Notification[]
+
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([parentId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
+}
+
+model Repost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId])
+  @@index([postId])
+}
+
+model Follow {
+  id           String   @id @default(cuid())
+  followerId   String
+  followingId  String
+  createdAt    DateTime @default(now())
+
+  follower User @relation("followers", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Draft {
+  id        String   @id @default(cuid())
+  authorId  String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  media  Media[]
+
+  @@index([authorId, updatedAt])
+  @@index([updatedAt])
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  postId    String?
+  draftId   String?
+  url       String
+  width     Int?
+  height    Int?
+  mimeType  String?
+  size      Int?
+  createdAt DateTime @default(now())
+
+  post  Post?  @relation(fields: [postId], references: [id], onDelete: SetNull)
+  draft Draft? @relation(fields: [draftId], references: [id], onDelete: SetNull)
+
+  @@index([postId])
+  @@index([draftId])
+  @@index([createdAt])
+}
+
+model Hashtag {
+  id        String   @id @default(cuid())
+  tag       String   @unique
+  createdAt DateTime @default(now())
+
+  posts PostHashtag[]
+}
+
+model PostHashtag {
+  postId    String
+  hashtagId String
+
+  post   Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId])
+}
+
+model Mention {
+  id               String   @id @default(cuid())
+  postId           String
+  mentionedUserId  String
+
+  post     Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mentioned User @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, mentionedUserId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    // 接收通知的用戶
+  type      NotificationType
+  actorId   String    // 執行動作的用戶
+  postId    String?   // 相關貼文 ID（FOLLOW 類型時為 null）
+  readAt    DateTime? // 已讀時間（null 表示未讀）
+  createdAt DateTime  @default(now())
+
+  user  User @relation("notificationRecipients", fields: [userId], references: [id], onDelete: Cascade)
+  actor User @relation("notificationActors", fields: [actorId], references: [id], onDelete: Cascade)
+  post  Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, postId])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+enum NotificationType {
+  LIKE
+  REPOST
+  REPLY
+  FOLLOW
+  MENTION
+}
+
